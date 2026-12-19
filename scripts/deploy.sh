@@ -105,4 +105,4 @@ ls -1dt "$APP"/releases/* | tail -n +"$((KEEP + 1))" | xargs -r rm -rf
 echo "Live: $RELEASE"
 REMOTE
 
-echo "▸ https://neuroai.arkzone.uz"
+echo "▸ https://neuroai.com.uz"

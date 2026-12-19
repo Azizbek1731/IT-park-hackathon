@@ -190,7 +190,7 @@ async function Report() {
       </section>
 
       <footer className="mt-6 border-t border-neutral-300 pt-2 text-xs text-neutral-600">
-        {t("Hisobot avtomatik tuzilgan: AI nutqni tanigan ball va oila tasdigʻi asosida. NeuroAI tashxis qoʻymaydi va davolashni oʻzgartirmaydi — qaror vrachniki.")} neuroai.arkzone.uz
+        {t("Hisobot avtomatik tuzilgan: AI nutqni tanigan ball va oila tasdigʻi asosida. NeuroAI tashxis qoʻymaydi va davolashni oʻzgartirmaydi — qaror vrachniki.")} neuroai.com.uz
       </footer>
     </>
   );

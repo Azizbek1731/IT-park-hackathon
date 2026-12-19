@@ -38,7 +38,7 @@ Foydalanuvchilarning koʻpi telefondan kiradi, shuning uchun interfeys avval tel
 
 Telefon brauzeri mikrofon va kamerani faqat **HTTPS** sahifada beradi. Ikki yoʻl:
 
-1. **Jonli sayt**: https://neuroai.arkzone.uz — HTTPS, telefonda darhol ishlaydi.
+1. **Jonli sayt**: https://neuroai.com.uz — HTTPS, telefonda darhol ishlaydi.
 2. **Shu kompyuterdan, bir Wi-Fi'da:**
    ```bash
    npm run dev:phone
@@ -144,7 +144,7 @@ Afaziyali nutqni har qanday STT xato taniydi, shuning uchun erkin tanishga tayan
 
 ## Jonli sayt
 
-**https://neuroai.arkzone.uz** — oʻz serverimizda (PostgreSQL, nginx, HTTPS). Yangilash: `./scripts/deploy.sh`, tafsilotlar: [deploy/README.md](deploy/README.md).
+**https://neuroai.com.uz** — oʻz serverimizda (PostgreSQL, nginx, HTTPS). Yangilash: `./scripts/deploy.sh`, tafsilotlar: [deploy/README.md](deploy/README.md).
 
 ## Deploy (Vercel + Neon)
 

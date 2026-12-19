@@ -93,7 +93,7 @@ function HeroPreview({ t }: { t: T }) {
           <span className="size-2.5 rounded-full bg-[#ff5f57]" />
           <span className="size-2.5 rounded-full bg-[#febc2e]" />
           <span className="size-2.5 rounded-full bg-[#28c840]" />
-          <span className="ml-3 h-5 flex-1 rounded-md bg-surface text-[10px] leading-5 text-muted">&nbsp;&nbsp;neuroai.arkzone.uz/panel</span>
+          <span className="ml-3 h-5 flex-1 rounded-md bg-surface text-[10px] leading-5 text-muted">&nbsp;&nbsp;neuroai.com.uz/panel</span>
         </div>
         <div className="grid grid-cols-[3.25rem_1fr]">
           <div className="flex flex-col items-center gap-3 bg-grad-brand py-3">
