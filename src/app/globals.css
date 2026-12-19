@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+/* NeuroAI design tokens. Dashboard look: white cards on a cool grey canvas,
+   a pink→violet brand gradient, and four deep gradients for KPI tiles
+   (stops chosen so white text keeps ≥ 4:1 contrast). */
+:root {
+  --bg: #f4f5fa;
+  --surface: #ffffff;
+  --surface-2: #f3f4f9;
+  --border: #e7e8f0;
+  --text: #2b2f3f;
+  --muted: #6b7083;
+  --primary: #c2297a;
+  --primary-strong: #a51f66;
+  --primary-soft: #fde8f1;
+  --on-primary: #ffffff;
+  --violet: #7b52d3;
+  --violet-soft: #efe9fc;
+  --sky: #1f7fd6;
+  --sky-soft: #e3f0fc;
+  --amber: #c7471f;
+  --amber-soft: #fdeadf;
+  --accent: #e0457f;
+  --accent-soft: #fde8f1;
+  --good: #14855a;
+  --good-soft: #def5ea;
+  --warn: #b5630b;
+  --warn-soft: #fdf0dc;
+  --bad: #d42d55;
+  --bad-soft: #fde4ea;
+  --ink: #2f3349;
+  --on-ink: #ffffff;
+  --chart-1: #e2468a;
+  --chart-2: #7b52d3;
+  --chart-grid: #eceef5;
+  --grad-brand: linear-gradient(135deg, #e0457f 0%, #8a4fdc 100%);
+  --grad-pink: linear-gradient(135deg, #e0457f 0%, #b8329f 100%);
+  --grad-violet: linear-gradient(135deg, #8a4fdc 0%, #5b4bd8 100%);
+  --grad-sky: linear-gradient(135deg, #1f7fd6 0%, #3b62dc 100%);
+  --grad-amber: linear-gradient(135deg, #d9661a 0%, #c7471f 100%);
+  --shadow: 0 1px 2px rgb(43 47 63 / 0.04), 0 10px 30px -18px rgb(43 47 63 / 0.22);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --font-sans: var(--font-inter);
+  --shadow-card: var(--shadow);
+}
+
+@utility bg-grad-brand {
+  background-image: var(--grad-brand);
+}
+@utility bg-grad-pink {
+  background-image: var(--grad-pink);
+}
+@utility bg-grad-violet {
+  background-image: var(--grad-violet);
+}
+@utility bg-grad-sky {
+  background-image: var(--grad-sky);
+}
+@utility bg-grad-amber {
+  background-image: var(--grad-amber);
+}
+@utility text-grad-brand {
+  background-image: var(--grad-brand);
+  background-clip: text;
+  color: transparent;
+}
+
+/* Always the light theme, even when the phone or computer is in dark mode. */
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Phones: no grey flash on tap, no double-tap zoom delay, no auto-zoom when a field gets focus. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+a,
+button,
+input,
+label,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
