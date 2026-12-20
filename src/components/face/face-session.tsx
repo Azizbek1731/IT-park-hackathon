@@ -15,7 +15,7 @@ import {
   Volume2,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FaceExerciseResult } from "@/db/schema";
 import { Badge, Button, buttonClass, Card } from "@/components/ui";
 import { useSpeaker } from "@/lib/audio/use-speaker";
@@ -78,11 +78,13 @@ export function FaceSession() {
   const lastUiRef = useRef(0);
   const easyRef = useRef(false);
   const timersRef = useRef<number[]>([]);
+  /** Grows with every start, stop and restart, so the end-of-session voice cannot talk over a newer screen. */
+  const runRef = useRef(0);
   // The tracker is created after the callbacks it calls, so they stop it through a ref.
   const stopTrackerRef = useRef<() => void>(() => {});
   const cameraRef = useRef<HTMLDivElement>(null);
 
-  const { speak, speakText, active } = useSpeaker();
+  const { speak, speakText, stop: stopSpeech, active } = useSpeaker();
   const { unlock, beep } = useBeep();
 
   const setPhase = useCallback((p: Phase) => {
@@ -102,6 +104,7 @@ export function FaceSession() {
 
   const save = useCallback(
     async (all: FaceExerciseResult[]) => {
+      const run = runRef.current;
       stopTrackerRef.current();
       setPhase("saving");
       setSaveError(null);
@@ -122,7 +125,10 @@ export function FaceSession() {
       }
       setOutcome(data);
       setPhase("summary");
+      // "Qayta" or leaving the page while the report was being written: stay silent.
+      if (run !== runRef.current) return;
       await speak("fc:done");
+      if (run !== runRef.current) return;
       await speakText("face-feedback", data.feedback.text, data.feedback.token);
     },
     [setPhase, speak, speakText, t],
@@ -219,9 +225,28 @@ export function FaceSession() {
     stopTrackerRef.current = stopTracker;
   }, [stopTracker]);
 
+  // Next keeps a page mounted but hidden (<Activity>) after the user moves to another one, and
+  // runs only its effect cleanups. Leaving ends the session: queued steps and cues are cancelled
+  // (camera and voice stop in their own hooks), and coming back shows the start screen instead
+  // of a frozen exercise. A finished session keeps its summary.
+  useLayoutEffect(
+    () => () => {
+      runRef.current++;
+      clearTimers();
+      if (phaseRef.current === "summary" || phaseRef.current === "saving") return;
+      resultsRef.current = [];
+      setResults([]);
+      setIndex(0);
+      setLive(EMPTY_LIVE);
+      setPhase("intro");
+    },
+    [clearTimers, setPhase],
+  );
+
   async function begin() {
     unlock();
     clearTimers();
+    const run = ++runRef.current;
     easyRef.current = easyMode;
     resultsRef.current = [];
     setResults([]);
@@ -231,6 +256,7 @@ export function FaceSession() {
     // On a phone the camera sits above the fold once the session starts: bring it into view.
     window.requestAnimationFrame(() => cameraRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     const ok = await startTracker();
+    if (run !== runRef.current) return;
     if (!ok) {
       setPhase("intro");
       return;
@@ -240,7 +266,11 @@ export function FaceSession() {
   }
 
   function stopSession() {
+    // The results are already on their way: a second tap must not file a second report.
+    if (phaseRef.current === "saving") return;
+    runRef.current++;
     clearTimers();
+    stopSpeech();
     const done = phaseRef.current === "active" && counterRef.current ? [...resultsRef.current, counterRef.current.result(FACE_EXERCISES[indexRef.current])] : resultsRef.current;
     stopTracker();
     if (done.length) {
@@ -253,6 +283,8 @@ export function FaceSession() {
   }
 
   function restart() {
+    runRef.current++;
+    stopSpeech();
     stopTracker();
     setOutcome(null);
     setPhase("intro");

@@ -74,12 +74,15 @@ export function useBodyTracker(onFrame: BodyFrameHandler) {
   const onFrameRef = useRef(onFrame);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  /** Grows with every start and stop, so a start still waiting for the camera knows it was cancelled. */
+  const attemptRef = useRef(0);
 
   useEffect(() => {
     onFrameRef.current = onFrame;
   }, [onFrame]);
 
   const stop = useCallback(() => {
+    attemptRef.current += 1;
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -91,18 +94,23 @@ export function useBodyTracker(onFrame: BodyFrameHandler) {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(async (part: BodyPart) => {
+    const attempt = ++attemptRef.current;
+    const cancelled = () => attempt !== attemptRef.current;
     setStatus("loading");
     setError(null);
-    const camera = navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-      audio: false,
-    });
+    const camera = (async () =>
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      }))();
+    let stream: MediaStream;
     let detector: Detector;
     try {
-      [streamRef.current, detector] = await Promise.all([camera, loadDetector(part)]);
+      [stream, detector] = await Promise.all([camera, loadDetector(part)]);
     } catch (e) {
       // The camera may have opened although the model failed: turn its light off again.
       void camera.then((s) => s.getTracks().forEach((t) => t.stop()), () => {});
+      if (cancelled()) return false;
       const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
       setError(denied
         ? "Kameraga ruxsat berilmadi. Brauzer sozlamalarida kamerani yoqing."
@@ -110,10 +118,18 @@ export function useBodyTracker(onFrame: BodyFrameHandler) {
       setStatus("error");
       return false;
     }
+    // Stopped, or the page was left, while the camera and model were loading: release the camera.
+    if (cancelled()) {
+      stream.getTracks().forEach((t) => t.stop());
+      return false;
+    }
 
+    streamRef.current = stream;
     const video = videoRef.current!;
-    video.srcObject = streamRef.current;
+    video.srcObject = stream;
     await video.play().catch(() => {});
+    // A stop() during play() has already released the stream.
+    if (cancelled()) return false;
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d");
 

@@ -47,12 +47,15 @@ export function useFaceTracker(onFrame: FrameHandler) {
   const onFrameRef = useRef(onFrame);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  /** Grows with every start and stop, so a start still waiting for the camera knows it was cancelled. */
+  const attemptRef = useRef(0);
 
   useEffect(() => {
     onFrameRef.current = onFrame;
   }, [onFrame]);
 
   const stop = useCallback(() => {
+    attemptRef.current += 1;
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -64,19 +67,23 @@ export function useFaceTracker(onFrame: FrameHandler) {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(async () => {
+    const attempt = ++attemptRef.current;
+    const cancelled = () => attempt !== attemptRef.current;
     setStatus("loading");
     setError(null);
+    const camera = (async () =>
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      }))();
     let stream: MediaStream;
     let landmarker: FaceLandmarker;
     try {
-      [stream, landmarker] = await Promise.all([
-        navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false,
-        }),
-        loadLandmarker(),
-      ]);
+      [stream, landmarker] = await Promise.all([camera, loadLandmarker()]);
     } catch (e) {
+      // The camera may have opened although the model failed: turn its light off again.
+      void camera.then((s) => s.getTracks().forEach((t) => t.stop()), () => {});
+      if (cancelled()) return false;
       const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
       setError(
         denied
@@ -86,6 +93,11 @@ export function useFaceTracker(onFrame: FrameHandler) {
       setStatus("error");
       return false;
     }
+    // Stopped, or the page was left, while the camera and model were loading: release the camera.
+    if (cancelled()) {
+      stream.getTracks().forEach((t) => t.stop());
+      return false;
+    }
 
     streamRef.current = stream;
     const video = videoRef.current!;
@@ -93,6 +105,8 @@ export function useFaceTracker(onFrame: FrameHandler) {
     await video.play().catch(() => {});
 
     const { DrawingUtils, FaceLandmarker: FL } = await import("@mediapipe/tasks-vision");
+    // A stop() during these awaits has already released the stream.
+    if (cancelled()) return false;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d") ?? null;
     const drawer = ctx ? new DrawingUtils(ctx) : null;

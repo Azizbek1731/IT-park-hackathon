@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, Check, LoaderCircle, PersonStanding, ShieldCheck, SkipForward, Square, Volume2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui";
 import type { BodyExerciseResult, BodyPart } from "@/db/schema";
 import { useI18n } from "@/i18n/client";
@@ -73,6 +73,7 @@ export function BodySession() {
 
   const save = useCallback(
     async (all: BodyExerciseResult[]) => {
+      const run = runRef.current;
       stopTrackerRef.current();
       setPhase("saving");
       setSaveError(null);
@@ -94,7 +95,10 @@ export function BodySession() {
       }
       setOutcome(data);
       setPhase("summary");
+      // Another part chosen or the page left while the report was being written: stay silent.
+      if (run !== runRef.current) return;
       await speak("bc:done");
+      if (run !== runRef.current) return;
       await speakText("body-feedback", data.feedback.text, data.feedback.token);
     },
     [setPhase, speak, speakText, t],
@@ -158,8 +162,12 @@ export function BodySession() {
         if (completed.length) {
           beep();
           const waiting = SIDES.find((s) => !counter.sides[s].done);
-          if (!waiting) window.setTimeout(() => void finishExercise(), 600);
-          else if (SIDES.some((s) => counter.sides[s].done) && !otherSideSaid.current) {
+          if (!waiting) {
+            const run = runRef.current;
+            window.setTimeout(() => {
+              if (run === runRef.current) void finishExercise();
+            }, 600);
+          } else if (SIDES.some((s) => counter.sides[s].done) && !otherSideSaid.current) {
             otherSideSaid.current = true;
             lastCueRef.current = now;
             void speak("bc:otherSide");
@@ -208,8 +216,24 @@ export function BodySession() {
   useEffect(() => {
     if (phase === "intro") preloadBodyModel(part);
   }, [part, phase]);
-  // Leaving the page silences late cues.
-  useEffect(() => () => void runRef.current++, []);
+  // Next keeps a page mounted but hidden (<Activity>) after the user moves to another one, and
+  // runs only its effect cleanups. Leaving ends the session: late cues are silenced (camera and
+  // voice stop in their own hooks), and coming back shows the start screen instead of a frozen
+  // exercise. A finished session keeps its summary.
+  useLayoutEffect(
+    () => () => {
+      runRef.current++;
+      if (phaseRef.current === "summary" || phaseRef.current === "saving") return;
+      counterRef.current = null;
+      resultsRef.current = [];
+      readyFrames.current = [];
+      setIndex(0);
+      setResults([]);
+      setLive(EMPTY_LIVE);
+      setPhase("intro");
+    },
+    [setPhase],
+  );
 
   async function begin() {
     unlock();
