@@ -75,7 +75,8 @@ Tiklash buyrugʻi [`backup-neuroai.sh`](backup-neuroai.sh) boshida yozilgan. U b
 - Kod 10 daqiqa amal qiladi, 5 marta notoʻgʻri kiritilsa bekor boʻladi; bitta Telegram hisobiga soatiga 6 tagacha kod ketadi. Sayt raqam roʻyxatdan oʻtgan-oʻtmaganini oshkor qilmaydi.
 - Admin: `ADMIN_PHONES` dagi raqam (masalan `+998901234567`). Roʻyxatdan oʻtish shart emas: `/kirish` da raqamni yozib, «Telegram kodi bilan kirish» — admin hisobi oʻzi ochiladi.
 - Vrachni admin `/admin` da ismi va raqami bilan qoʻshadi, parolsiz: vrach ham birinchi marta Telegram kodi bilan kiradi. Bemor `/vrachim` da vrachni tanlaydi va faqat oʻsha vrach uning maʼlumotlarini koʻradi.
-- Botni ulash (bir marta yoki token almashganda): `TELEGRAM_BOT_TOKEN` va `ADMIN_PHONES` ni serverdagi `/srv/neuroai/.env` ga va kompyuterdagi `.env.local` ga yozing, `pm2 reload neuroai --update-env`, soʻng kompyuterda `npm run bot:setup`. Holati: `npm run bot:status`.
+- Bot: `TELEGRAM_BOT_TOKEN` va `ADMIN_PHONES` serverdagi `/srv/neuroai/.env` da (oʻzgartirgach `pm2 reload neuroai`). Sayt ishga tushganda Telegram'ga oʻzi ulanib, xabarlarni kutadi (`src/lib/telegram/poll.ts`): webhook bu yerda ishlamaydi, Telegram'dan Oʻzbekistondagi serverga keladigan ulanishlar yoʻlda filtrlanadi. Yangi botning tavsiflari: kompyuterda `npm run bot:setup`.
+- Bitta tokenni ikki joyda ishlatmang (masalan lokal `TELEGRAM_POLLING=on`): xabarlar ikkalasi oʻrtasida boʻlinib ketadi.
 - Demo: `/kirish` dagi «Demo: bemor» va «Demo: vrach» namuna bemor va uning vrachini ochadi (parolsiz, 1 kunlik sessiya). Haqiqiy bemorlar demo vrachni tanlay olmaydi. Oʻchirish: `DEMO_LOGIN=off`.
 
 ## Bir martalik sozlash (2026-12-19, qilingan)

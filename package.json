@@ -15,9 +15,7 @@
     "speech:start": "bash speech-service/start.sh",
     "postinstall": "node scripts/copy-mediapipe.mjs",
     "tts:check": "tsx scripts/check-tts.mts",
-    "bot:setup": "tsx scripts/telegram-bot.mts setup",
-    "bot:status": "tsx scripts/telegram-bot.mts status",
-    "bot:dev": "tsx scripts/telegram-bot.mts dev"
+    "bot:setup": "tsx scripts/telegram-bot.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

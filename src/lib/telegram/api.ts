@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 /** Telegram Bot API. TELEGRAM_API_BASE is only set to use another Bot API server (tests do). */
 const API_BASE = process.env.TELEGRAM_API_BASE || "https://api.telegram.org";
 
@@ -43,10 +41,3 @@ export function botUsername(): Promise<string> {
     });
   return username;
 }
-
-/**
- * Telegram repeats this value in a header of every webhook call, so nobody else can speak for
- * it. Derived from the bot token: scripts/telegram-bot.mts and the server agree without another setting.
- */
-export const webhookSecret = () =>
-  createHash("sha256").update(`webhook:${process.env.TELEGRAM_BOT_TOKEN ?? ""}`).digest("hex");
