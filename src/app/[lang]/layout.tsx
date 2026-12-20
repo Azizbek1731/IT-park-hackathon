@@ -8,7 +8,9 @@ import "../globals.css";
 
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin", "latin-ext", "cyrillic"],
+  // Preloaded on every page. Uzbek oʻ and gʻ (U+02BB) are in "latin"; the browser still
+  // fetches latin-ext (85 KB) by itself if a name ever needs a letter from it.
+  subsets: ["latin", "cyrillic"],
 });
 
 /** Every page is prerendered in each language; the proxy picks one by the `lang` cookie. */

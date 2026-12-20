@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
+import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import type { DailyPoint } from "@/lib/queries";
+import { PlotMissing } from "./plot-missing";
 
 type Metric = "score" | "count";
 
@@ -13,10 +14,10 @@ const METRICS: { id: Metric; label: string; color: string }[] = [
   { id: "count", label: "Urinishlar", color: "var(--chart-2)" },
 ];
 
-function shortDay(day: string) {
-  const [, month, date] = day.split("-");
-  return `${date}.${month}`;
-}
+type Point = DailyPoint & { value: number | null };
+
+/** Recharts, loaded after the page (see plots.tsx). */
+const Plot = dynamic(() => import("./plots").then((m) => m.AreaPlot<Point>, () => PlotMissing), { ssr: false });
 
 /**
  * One metric at a time (never two y-scales): the tabs switch between the daily
@@ -25,7 +26,6 @@ function shortDay(day: string) {
 export function ProgressAreaChart({ points, height = 260 }: { points: DailyPoint[]; height?: number }) {
   const { t } = useI18n();
   const [metric, setMetric] = useState<Metric>("score");
-  const gradientId = useId().replace(/:/g, "");
   const current = METRICS.find((m) => m.id === metric)!;
   const data = points.map((p) => ({
     day: p.day,
@@ -54,53 +54,19 @@ export function ProgressAreaChart({ points, height = 260 }: { points: DailyPoint
         ))}
       </div>
       <div className="mt-4 w-full" style={{ height }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={current.color} stopOpacity={0.35} />
-                <stop offset="100%" stopColor={current.color} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-            <XAxis dataKey="day" tickFormatter={shortDay} tickLine={false} axisLine={false}
-              tick={{ fill: "var(--muted)", fontSize: 12 }} minTickGap={18} />
-            <YAxis tickLine={false} axisLine={false} allowDecimals={false}
-              domain={metric === "score" ? [0, 100] : [0, "auto"]}
-              tick={{ fill: "var(--muted)", fontSize: 12 }} />
-            <Tooltip
-              cursor={{ stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "3 3" }}
-              content={({ active, payload }) => {
-                const p = payload?.[0]?.payload as (typeof data)[number] | undefined;
-                if (!active || !p) return null;
-                return (
-                  <div className="rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-card">
-                    <div className="font-semibold">{shortDay(p.day)}</div>
-                    {p.count ? (
-                      <>
-                        <div>{t("Oʻrtacha ball")}: <b className="tabular-nums">{p.avgScore ?? "—"}</b></div>
-                        <div className="text-muted">{t("{n} ta urinish", { n: p.count })}</div>
-                      </>
-                    ) : (
-                      <div className="text-muted">Mashq qilinmagan</div>
-                    )}
-                  </div>
-                );
-              }}
-            />
-            <Area
-              type="monotone"
-              dataKey="value"
-              stroke={current.color}
-              strokeWidth={2}
-              fill={`url(#${gradientId})`}
-              dot={{ r: 3.5, fill: current.color, stroke: "var(--surface)", strokeWidth: 2 }}
-              activeDot={{ r: 6, fill: current.color, stroke: "var(--surface)", strokeWidth: 2 }}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+        <Plot
+          points={data}
+          color={current.color}
+          fillOpacity={0.35}
+          yAxis={{ domain: metric === "score" ? [0, 100] : [0, "auto"], allowDecimals: false }}
+          details={(p) => (
+            <>
+              <div>{t("Oʻrtacha ball")}: <b className="tabular-nums">{p.avgScore ?? "—"}</b></div>
+              <div className="text-muted">{t("{n} ta urinish", { n: p.count })}</div>
+            </>
+          )}
+          emptyText="Mashq qilinmagan"
+        />
       </div>
       <table className="sr-only">
         <caption>{t("{what}, kunlar boʻyicha", { what: t(current.label) })}</caption>

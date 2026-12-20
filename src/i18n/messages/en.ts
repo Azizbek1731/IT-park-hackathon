@@ -510,6 +510,7 @@ export const en: Messages = {
   "Imzosiz matnni ovozlashtirib boʻlmaydi.": "Unsigned text can't be voiced.",
   "Video qurilmadan chiqmaydi: yuz harakatlari shu brauzerning oʻzida oʻlchanadi.": "The video never leaves the device: facial movement is measured right in this browser.",
   "Namuna maʼlumotlar bilan (demo)": "With sample data (demo)",
+  "Grafik yuklanmadi. Internetni tekshirib, sahifani yangilang.": "The chart did not load. Check the internet connection and reload the page.",
   "Maʼlumot yoʻq": "No data",
 
   // Arm, hand and leg exercises

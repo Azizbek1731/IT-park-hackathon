@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Minus, X } from "lucide-react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import dynamic from "next/dynamic";
 import type { Verdict } from "@/db/schema";
 import { useI18n } from "@/i18n/client";
 import { VERDICT_LABEL } from "@/lib/verdict";
@@ -11,6 +11,11 @@ const SLICES: { verdict: Verdict; color: string; icon: typeof Check }[] = [
   { verdict: "partial", color: "var(--warn)", icon: Minus },
   { verdict: "missed", color: "var(--bad)", icon: X },
 ];
+
+/** If the script does not arrive, the total and the legend still say everything. */
+const NoPlot = () => null;
+/** Recharts, loaded after the page (see plots.tsx). */
+const Plot = dynamic(() => import("./plots").then((m) => m.DonutPlot, () => NoPlot), { ssr: false });
 
 /** Share of correct / partial / missed attempts; status colors always come with icon + label. */
 export function VerdictDonut({ distribution }: { distribution: Record<Verdict, number> }) {
@@ -22,28 +27,7 @@ export function VerdictDonut({ distribution }: { distribution: Record<Verdict, n
   return (
     <div className="flex flex-col items-center">
       <div className="relative h-52 w-52">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie data={total ? data : [{ name: "—", value: 1, color: "var(--surface-2)" }]}
-              dataKey="value" innerRadius="70%" outerRadius="100%" paddingAngle={total ? 2 : 0}
-              stroke="var(--surface)" strokeWidth={2} isAnimationActive={false}>
-              {(total ? data : [{ color: "var(--surface-2)" }]).map((d, i) => (
-                <Cell key={i} fill={d.color} />
-              ))}
-            </Pie>
-            {total ? (
-              <Tooltip content={({ active, payload }) => {
-                const p = payload?.[0]?.payload as (typeof data)[number] | undefined;
-                if (!active || !p) return null;
-                return (
-                  <div className="rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-card">
-                    <b>{p.name}</b>: {t("{n} ta", { n: p.value })} ({pct(p.value)}%)
-                  </div>
-                );
-              }} />
-            ) : null}
-          </PieChart>
-        </ResponsiveContainer>
+        <Plot slices={data} details={(s) => <><b>{s.name}</b>: {t("{n} ta", { n: s.value })} ({pct(s.value)}%)</>} />
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
             <div className="text-3xl font-bold tabular-nums">{total}</div>

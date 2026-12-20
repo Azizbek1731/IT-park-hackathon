@@ -49,6 +49,10 @@ export async function POST(request: Request) {
     const text = await generateText({
       instructions: mode === "call" ? companionInstructions(lang) + CALL_INSTRUCTIONS : companionInstructions(lang),
       input: messages,
+      // Someone is waiting in a conversation: after 12 s, asking them to try again beats a silent retry.
+      timeoutMs: 12_000,
+      maxRetries: 0,
+      maxOutputTokens: 1000,
     });
     if (!text) throw new Error("empty reply");
     return reply(text, hasRedFlag(text));

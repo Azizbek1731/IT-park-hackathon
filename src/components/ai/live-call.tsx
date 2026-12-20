@@ -1,6 +1,6 @@
 "use client";
 
-import { GoogleGenAI, type LiveConnectConfig, type LiveServerMessage, type Session } from "@google/genai";
+import type { LiveConnectConfig, LiveServerMessage, Session } from "@google/genai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { prerenderedUrl } from "@/lib/audio/phrase-url";
@@ -166,6 +166,10 @@ export function LiveCall({
     (async () => {
       setState("connecting");
       setError(null);
+      // Only a call needs the Gemini SDK, so it is not part of the page: it arrives while
+      // the token and the microphone are being prepared. A failure is handled at connect.
+      const sdk = import("@google/genai");
+      sdk.catch(() => {});
       const response = await fetch("/api/live/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -188,8 +192,9 @@ export function LiveCall({
       }
       if (closed) return mic.stop();
 
-      const ai = new GoogleGenAI({ apiKey: token.token, httpOptions: { apiVersion: "v1beta" } });
       try {
+        const { GoogleGenAI } = await sdk;
+        const ai = new GoogleGenAI({ apiKey: token.token, httpOptions: { apiVersion: "v1beta" } });
         live = await ai.live.connect({
           model: token.model,
           config: token.config as LiveConnectConfig,

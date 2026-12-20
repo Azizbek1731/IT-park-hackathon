@@ -147,7 +147,7 @@ async function synthesizeOpenAI(text: string, emotion: string, lang: Lang): Prom
       instructions: `Speak in ${LANGUAGE_NAME[lang]}. ${style(emotion, lang)}.`,
       response_format: "wav",
     },
-    { timeout: 30_000 },
+    { timeout: 30_000, maxRetries: 0 },
   );
   return response.arrayBuffer();
 }
@@ -197,8 +197,39 @@ export async function synthesizeWith(
   return synthesizeAisha(text, speed, lang);
 }
 
+/**
+ * Recent speech, so that replaying a phrase is instant and not paid for twice.
+ * Bounded by bytes, not by entries: WAV takes 48 KB a second, and the server's
+ * memory is shared with other projects. The least recently used goes first.
+ */
+const MAX_CACHE_BYTES = 32 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 4 * 1024 * 1024;
 const cache = new Map<string, TtsResult>();
-const MAX_CACHE = 300;
+let cacheBytes = 0;
+
+function recall(key: string): TtsResult | undefined {
+  const hit = cache.get(key);
+  if (hit) {
+    // Back to the end of the Map, whose first key is the least recently used one.
+    cache.delete(key);
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+function remember(key: string, result: TtsResult) {
+  if (result.audio.byteLength > MAX_ENTRY_BYTES) return;
+  cache.set(key, result);
+  cacheBytes += result.audio.byteLength;
+  for (const [oldest, { audio }] of cache) {
+    if (cacheBytes <= MAX_CACHE_BYTES) break;
+    cache.delete(oldest);
+    cacheBytes -= audio.byteLength;
+  }
+}
+
+/** Speech being made right now: whoever asks for the same phrase meanwhile waits for it too. */
+const pending = new Map<string, Promise<TtsResult>>();
 
 /** Speech slightly slower than normal is easier to follow for patients with aphasia. */
 export async function synthesize(
@@ -208,17 +239,32 @@ export async function synthesize(
   const engines = await ttsEngines(lang);
   if (!engines.length) throw new TtsUnavailableError();
   const key = `${lang}|${emotion}|${speed}|${text}`;
-  const hit = cache.get(key);
+  const hit = recall(key);
   if (hit) return hit;
 
-  // An expired or unpaid key on one service falls through to the next engine.
+  let job = pending.get(key);
+  if (!job) {
+    job = synthesizeWithFirstWorking(engines, text, { emotion, speed, lang })
+      .then((result) => {
+        remember(key, result);
+        return result;
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, job);
+  }
+  return job;
+}
+
+/** An expired or unpaid key on one service falls through to the next engine. */
+async function synthesizeWithFirstWorking(
+  engines: TtsEngine[],
+  text: string,
+  options: { emotion: string; speed: number; lang: Lang },
+): Promise<TtsResult> {
   let lastError: unknown;
   for (const engine of engines) {
     try {
-      const result = { audio: await synthesizeWith(engine, text, { emotion, speed, lang }), engine };
-      if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value!);
-      cache.set(key, result);
-      return result;
+      return { audio: await synthesizeWith(engine, text, options), engine };
     } catch (error) {
       console.error(`TTS ${engine} failed, trying the next engine`, error);
       lastError = error;

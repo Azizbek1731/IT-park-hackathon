@@ -9,7 +9,8 @@ Sayt `46.8.194.85` serverida ishlaydi. Bu server boshqa loyihalar bilan umumiy, 
 | Jarayon | pm2 `neuroai`, `127.0.0.1:3230` (tashqaridan koʻrinmaydi), 600 MB dan oshsa qayta ishga tushadi |
 | Sozlamalar | `/srv/neuroai/.env` (chmod 600) — `DATABASE_URL`, `OPENAI_*`, `GEMINI_*`, `TTS_SIGNING_SECRET`. Gitda yoʻq |
 | Baza | PostgreSQL 18, baza `neuroai`, rol `neuroai`. Jadvallar va namuna maʼlumotlar birinchi ishga tushishda oʻzi yaratiladi |
-| nginx | `/etc/nginx/sites-available/neuroai` = [`nginx-neuroai.conf`](nginx-neuroai.conf) |
+| nginx | `/etc/nginx/sites-available/neuroai` = [`nginx-neuroai.conf`](nginx-neuroai.conf). `/mediapipe`, `/audio`, `/icons` fayllarini Node.js'siz, toʻgʻridan-toʻgʻri `current/public` dan beradi (telefonda 30, 7 va 1 kun saqlanadi) |
+| Zaxira | Har kecha 03:30 da `/srv/_backups/neuroai/` ga, oxirgi 7 tasi — [`backup-neuroai.sh`](backup-neuroai.sh) |
 | SSL | Let's Encrypt, sertifikat `neuroai.com.uz` (`www` bilan), webroot `/srv/neuroai/acme`, `certbot.timer` oʻzi yangilaydi va nginx'ni qayta yuklaydi |
 
 ## Yangilash
@@ -38,10 +39,33 @@ ssh ubuntu@46.8.194.85 'pm2 describe neuroai'
 ssh ubuntu@46.8.194.85 'sudo tail -50 /var/log/nginx/neuroai.error.log'
 ```
 
+## Demo kuni
+
+Zalda hamma bitta Wi-Fi'da boʻlsa, sayt ularni bitta IP deb koʻradi va limit hammaga umumiy boʻlib qoladi. Zal IP manzilini (shu Wi-Fi'dan <https://ifconfig.me> ochilsa, koʻrinadi) vaqtincha limitdan chiqaring: serverdagi `/etc/nginx/sites-available/neuroai` faylida `geo $neuroai_trusted` ichiga `<IP> 1;` qatorini qoʻshing, keyin
+
+```bash
+ssh ubuntu@46.8.194.85 'sudo nginx -t && sudo systemctl reload nginx'
+```
+
+Demodan keyin qatorni olib tashlab, shu buyruqni takrorlang.
+
+Namuna maʼlumotlarga tegish shart emas: ilova ularning sanasini har soatda tekshiradi, tarix doim kechagi kunda tugaydi (`refreshSampleDates`, `src/db/seed.ts`).
+
+## Zaxirani tiklash
+
+```bash
+ssh ubuntu@46.8.194.85 'sudo ls -l /srv/_backups/neuroai'
+```
+
+Tiklash buyrugʻi [`backup-neuroai.sh`](backup-neuroai.sh) boshida yozilgan. U bazani butunlay oʻsha kungi holatga qaytaradi.
+
 ## Xavfsizlik
 
 - API kalitlari faqat serverdagi `/srv/neuroai/.env` da; build va relizlarda `.env` fayllar yoʻq.
-- AI soʻrovlari (`/api/ai`, `/api/live`, `/api/tts`, `/api/stt`, `/api/transcribe`) nginx'da IP boʻyicha minutiga 30 ta bilan cheklangan — begona odam kalitlar hisobidan koʻp sarflay olmaydi. Oshsa `429` qaytadi.
+- nginx IP boʻyicha cheklaydi, oshsa `429` qaytadi — begona odam kalitlar hisobidan koʻp sarflay olmaydi:
+  - AI soʻrovlari (`/api/ai`, `/api/live`, `/api/tts`, `/api/stt`, `/api/transcribe`) — minutiga 90 ta;
+  - yuz/tana seansi va mashq rejasini saqlash (seansda GPT hisobot yozadi) — minutiga 10 ta.
+- Bu faqat bitta manzilni toʻxtatadi. Umumiy xarajat chegarasini OpenAI va Google konsollarida ham qoʻying.
 - HTTPS majburiy (HSTS); `Permissions-Policy` mikrofon va kamerani faqat shu saytga beradi.
 
 ## Bir martalik sozlash (2026-12-19, qilingan)

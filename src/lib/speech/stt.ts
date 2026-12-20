@@ -12,6 +12,12 @@ const CONFIGURED: Record<SttProvider, () => boolean> = {
 };
 
 /**
+ * A clip is a few seconds long and takes 1–2 s to recognise. A stuck engine is
+ * given up after this and the next configured one is asked (no retries).
+ */
+const TIMEOUT_MS = 15_000;
+
+/**
  * Which speech-to-text engine to use. STT_PROVIDER picks one explicitly;
  * otherwise Gemini (best on conversational Uzbek in uzbek-stt-bench and in our
  * own clips), then OpenAI gpt-4o-transcribe, then Aisha.
@@ -38,7 +44,10 @@ Output only the transcript. If nothing intelligible was said, output nothing.`;
 
 async function transcribeWithGemini(wav: ArrayBuffer, lang: Lang): Promise<string> {
   // The current Gemini models are served on v1beta; the SDK default (v1) returns 404 for them.
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, httpOptions: { apiVersion: "v1beta" } });
+  const ai = new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY!,
+    httpOptions: { apiVersion: "v1beta", timeout: TIMEOUT_MS },
+  });
   const response = await ai.models.generateContent({
     // gemini-3.5-flash-lite: 94/100 on our Uzbek clips in 1.3 s; gemini-3-flash-preview
     // scored 97 but took 3.7 s, too slow for a voice call.
@@ -71,7 +80,7 @@ async function transcribeWithOpenAI(wav: ArrayBuffer, lang: Lang): Promise<strin
       : { language: lang };
   const result = await getOpenAI().audio.transcriptions.create(
     { model, file, ...languageHint },
-    { timeout: 30_000 },
+    { timeout: TIMEOUT_MS, maxRetries: 0 },
   );
   return (result.text ?? "").trim();
 }
@@ -84,7 +93,7 @@ async function transcribeWithAisha(wav: ArrayBuffer, lang: Lang): Promise<string
     method: "POST",
     headers: { "X-Api-Key": process.env.AISHA_API_KEY!, "Accept-Language": lang },
     body: form,
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`Aisha STT ${response.status}: ${await response.text()}`);

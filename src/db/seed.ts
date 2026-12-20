@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, max, sql } from "drizzle-orm";
 import type { Db } from "./index";
 import {
   attempts,
@@ -8,7 +8,6 @@ import {
   patients,
   reports,
   type BodyPart,
-  type Exercise,
   type FaceExerciseResult,
   type FaceSlot,
   type Verdict,
@@ -16,12 +15,13 @@ import {
 import { exercisesFor } from "@/lib/body/exercises";
 import { bodyReportTitle, ruleBasedBodyReport } from "@/lib/body/report";
 import { scoreExercise, summarizeBody } from "@/lib/body/scoring";
+import { DEMO_PATIENT_ID, EXERCISES } from "@/lib/demo";
 import { FACE_EXERCISES } from "@/lib/face/exercises";
 import { reportTitle, ruleBasedDoctorReport } from "@/lib/face/report";
 import { summarize } from "@/lib/face/scoring";
 import { verdictFromScore } from "@/lib/scoring";
 
-export const DEMO_PATIENT_ID = "demo-patient";
+export { DEMO_PATIENT_ID, EXERCISES };
 
 const DEMO_PATIENT = {
   id: DEMO_PATIENT_ID,
@@ -33,20 +33,6 @@ const DEMO_PATIENT = {
   caregiverName: "Dilnoza",
   caregiverRelation: "qizi",
 };
-
-export const EXERCISES: Exercise[] = [
-  { id: "suv", kind: "naming", target: "suv", emoji: "💧", hint: "Chanqaganda ichamiz", difficulty: 1, sortOrder: 1 },
-  { id: "non", kind: "naming", target: "non", emoji: "🍞", hint: "Dasturxonning boshida turadi", difficulty: 1, sortOrder: 2 },
-  { id: "choy", kind: "naming", target: "choy", emoji: "🍵", hint: "Issiq ichimlik, piyolada", difficulty: 1, sortOrder: 3 },
-  { id: "olma", kind: "naming", target: "olma", emoji: "🍎", hint: "Qizil yoki yashil meva", difficulty: 1, sortOrder: 4 },
-  { id: "dori", kind: "naming", target: "dori", emoji: "💊", hint: "Shifokor yozib beradi", difficulty: 1, sortOrder: 5 },
-  { id: "telefon", kind: "naming", target: "telefon", emoji: "📱", hint: "Qoʻngʻiroq qilamiz", difficulty: 2, sortOrder: 6 },
-  { id: "kitob", kind: "naming", target: "kitob", emoji: "📖", hint: "Varaqlab oʻqiymiz", difficulty: 2, sortOrder: 7 },
-  { id: "salom", kind: "repeat", target: "Assalomu alaykum", emoji: "👋", hint: "Salomlashamiz", difficulty: 2, sortOrder: 8 },
-  { id: "rahmat", kind: "repeat", target: "Katta rahmat", emoji: "🙏", hint: "Minnatdorchilik bildiramiz", difficulty: 2, sortOrder: 9 },
-  { id: "suv-ichaman", kind: "repeat", target: "Men suv ichaman", emoji: "🥛", hint: "Oddiy gap", difficulty: 3, sortOrder: 10 },
-  { id: "havo", kind: "repeat", target: "Bugun havo yaxshi", emoji: "☀️", hint: "Ob-havo haqida", difficulty: 3, sortOrder: 11 },
-];
 
 /** Small deterministic PRNG so the sample history is identical on every machine. */
 function mulberry32(seed: number) {
@@ -268,5 +254,58 @@ export async function seedIfEmpty(db: Db) {
         createdAt: last.createdAt,
       })
       .onConflictDoNothing();
+  }
+}
+
+/** Calendar days are counted in Uzbekistan time (UTC+5 all year), like on the dashboards. */
+const TASHKENT_MS = 5 * 3600_000;
+const localDay = (date: Date) => Math.floor((date.getTime() + TASHKENT_MS) / 86_400_000);
+
+/**
+ * Keeps the sample history ending yesterday, however long ago it was seeded:
+ * otherwise a demo a few days later opens with "no practice for 3 days", and a
+ * week later with empty charts. The samples are deterministic, so building them
+ * for today gives the same rows with new dates, and only the dates are written.
+ * They are absolute, so two servers may do this at once. Real data is not touched.
+ */
+export async function refreshSampleDates(db: Db, now = new Date()) {
+  const isOld = async (table: typeof attempts | typeof faceSessions | typeof bodySessions) => {
+    const [{ newest }] = await db
+      .select({ newest: max(table.createdAt) })
+      .from(table)
+      .where(and(eq(table.patientId, DEMO_PATIENT_ID), eq(table.isSample, true)));
+    return newest !== null && localDay(newest) < localDay(now) - 1;
+  };
+  const today = new Date(now.getTime() + TASHKENT_MS); // its UTC date is today's date in Tashkent
+  const onlyTheDate = { createdAt: sql`excluded.created_at` };
+
+  if (await isOld(attempts)) {
+    await db.insert(attempts).values(buildSampleAttempts(today)).onConflictDoUpdate({ target: attempts.id, set: onlyTheDate });
+  }
+  if (await isOld(faceSessions)) {
+    await db.insert(faceSessions).values(buildSampleFaceSessions(today)).onConflictDoUpdate({ target: faceSessions.id, set: onlyTheDate });
+  }
+  if (await isOld(bodySessions)) {
+    await db.insert(bodySessions).values(buildSampleBodySessions(today)).onConflictDoUpdate({ target: bodySessions.id, set: onlyTheDate });
+  }
+
+  // A report is dated like its session, and its stored title names that date.
+  const sampleReports = await db
+    .select({
+      id: reports.id,
+      createdAt: reports.createdAt,
+      readAt: reports.readAt,
+      face: { slot: faceSessions.slot, createdAt: faceSessions.createdAt },
+      body: { part: bodySessions.part, createdAt: bodySessions.createdAt },
+    })
+    .from(reports)
+    .leftJoin(faceSessions, eq(faceSessions.id, reports.faceSessionId))
+    .leftJoin(bodySessions, eq(bodySessions.id, reports.bodySessionId))
+    .where(and(eq(reports.patientId, DEMO_PATIENT_ID), eq(reports.isSample, true)));
+  for (const { id, createdAt, readAt, face, body } of sampleReports) {
+    const title = face ? reportTitle(face) : body ? bodyReportTitle(body) : null;
+    const date = face?.createdAt ?? body?.createdAt;
+    if (!title || !date || date.getTime() === createdAt.getTime()) continue;
+    await db.update(reports).set({ title, createdAt: date, readAt: readAt && date }).where(eq(reports.id, id));
   }
 }

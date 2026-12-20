@@ -1,15 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useI18n } from "@/i18n/client";
-import { useId } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { PlotMissing } from "./plot-missing";
 
 export type TrendPoint = { day: string; value: number | null; count: number };
 
-function shortDay(day: string) {
-  const [, month, date] = day.split("-");
-  return `${date}.${month}`;
-}
+/** Recharts, loaded after the page (see plots.tsx). */
+const Plot = dynamic(() => import("./plots").then((m) => m.AreaPlot<TrendPoint>, () => PlotMissing), { ssr: false });
 
 /** Single-metric daily trend (0–100) with gaps on days without data. */
 export function TrendChart({
@@ -28,49 +26,22 @@ export function TrendChart({
   height?: number;
 }) {
   const { t } = useI18n();
-  const gradientId = useId().replace(/:/g, "");
   return (
     <div>
       <div className="w-full" style={{ height }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={color} stopOpacity={0.3} />
-                <stop offset="100%" stopColor={color} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-            <XAxis dataKey="day" tickFormatter={shortDay} tickLine={false} axisLine={false}
-              tick={{ fill: "var(--muted)", fontSize: 12 }} minTickGap={18} />
-            <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickLine={false} axisLine={false}
-              tick={{ fill: "var(--muted)", fontSize: 12 }} />
-            <Tooltip
-              cursor={{ stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "3 3" }}
-              content={({ active, payload }) => {
-                const p = payload?.[0]?.payload as TrendPoint | undefined;
-                if (!active || !p) return null;
-                return (
-                  <div className="rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-card">
-                    <div className="font-semibold">{shortDay(p.day)}</div>
-                    {p.count ? (
-                      <>
-                        <div>{label}: <b className="tabular-nums">{p.value ?? "—"}{unit}</b></div>
-                        <div className="text-muted">{p.count} {countLabel}</div>
-                      </>
-                    ) : (
-                      <div className="text-muted">{t("Maʼlumot yoʻq")}</div>
-                    )}
-                  </div>
-                );
-              }}
-            />
-            <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2} fill={`url(#${gradientId})`}
-              dot={{ r: 3.5, fill: color, stroke: "var(--surface)", strokeWidth: 2 }}
-              activeDot={{ r: 6, fill: color, stroke: "var(--surface)", strokeWidth: 2 }}
-              connectNulls={false} isAnimationActive={false} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <Plot
+          points={points}
+          color={color}
+          fillOpacity={0.3}
+          yAxis={{ domain: [0, 100], ticks: [0, 50, 100] }}
+          details={(p) => (
+            <>
+              <div>{label}: <b className="tabular-nums">{p.value ?? "—"}{unit}</b></div>
+              <div className="text-muted">{p.count} {countLabel}</div>
+            </>
+          )}
+          emptyText={t("Maʼlumot yoʻq")}
+        />
       </div>
       <table className="sr-only">
         <caption>{t("{what}, kunlar boʻyicha", { what: label })}</caption>

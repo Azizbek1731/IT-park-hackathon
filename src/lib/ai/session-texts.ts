@@ -11,7 +11,14 @@ const SessionTexts = z.object({ patient: z.string().min(1).max(400), doctor: z.s
 export async function writeSessionTexts(instructions: string, data: unknown) {
   if (!isOpenAIConfigured()) return null;
   try {
-    const raw = await generateText({ instructions, input: JSON.stringify(data) });
+    const raw = await generateText({
+      instructions,
+      input: JSON.stringify(data),
+      // The patient waits on "Saqlanmoqda" and the template text is ready: never make them wait for a retry.
+      timeoutMs: 15_000,
+      maxRetries: 0,
+      maxOutputTokens: 2000,
+    });
     return SessionTexts.parse(JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")));
   } catch (error) {
     console.error("Session report AI failed, using template", error);

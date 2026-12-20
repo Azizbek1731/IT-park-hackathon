@@ -510,6 +510,7 @@ export const ru: Messages = {
   "Imzosiz matnni ovozlashtirib boʻlmaydi.": "Нельзя озвучить неподписанный текст.",
   "Video qurilmadan chiqmaydi: yuz harakatlari shu brauzerning oʻzida oʻlchanadi.": "Видео не покидает устройство: движения лица измеряются прямо в этом браузере.",
   "Namuna maʼlumotlar bilan (demo)": "С демонстрационными данными (демо)",
+  "Grafik yuklanmadi. Internetni tekshirib, sahifani yangilang.": "График не загрузился. Проверьте интернет и обновите страницу.",
   "Maʼlumot yoʻq": "Нет данных",
 
   // Arm, hand and leg exercises

@@ -49,6 +49,7 @@ NEXT_TELEMETRY_DISABLED=1 npx next build
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
+chmod 755 "$STAGE" # mktemp makes it private, but nginx reads public/ inside the release
 cp -R .next/standalone/. "$STAGE/"
 cp -R .next/static "$STAGE/.next/static"
 cp -R public "$STAGE/public"
@@ -56,6 +57,15 @@ cp -R public "$STAGE/public"
 rm -rf "$STAGE"/.env* "$STAGE/.data"
 # sharp is only for next/image (unused here) and was built for this Mac, not for Linux.
 rm -rf "$STAGE/node_modules/sharp" "$STAGE/node_modules/@img"
+# PGlite (22 MB) is the database of local development; the server has DATABASE_URL.
+rm -rf "$STAGE/node_modules/@electric-sql" "$STAGE/.next/node_modules/@electric-sql"
+# nginx sends public/ itself (deploy/nginx-neuroai.conf). The camera module is compressed once
+# here, 14.7 MB to 4 MB, instead of on the server for every phone.
+find "$STAGE/public/mediapipe/wasm" -type f -exec gzip -9 -n -k {} +
+# A phone recognises an unchanged file by its date, so all of public/ gets one that only moves
+# when these files or the packages change, not with every build, clone or deploy.
+PUBLIC_DATE="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd -- public package-lock.json scripts/copy-mediapipe.mjs)"
+find "$STAGE/public" -type f -exec touch -d "$PUBLIC_DATE" {} +
 if find "$STAGE" -name "*.node" | grep -q .; then
   echo "Native .node modules in the bundle would not run on the Linux server:" >&2
   find "$STAGE" -name "*.node" >&2

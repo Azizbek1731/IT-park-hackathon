@@ -41,6 +41,9 @@ export async function POST(request: Request) {
     const text = await generateText({
       instructions: summaryInstructions(parsed.data.audience, lang),
       input: `Data (JSON):\n${JSON.stringify(data)}`,
+      timeoutMs: 20_000,
+      maxRetries: 1,
+      maxOutputTokens: 1500,
     });
     return Response.json({ text, token: signText(text) });
   } catch (error) {

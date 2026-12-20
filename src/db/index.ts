@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
-import { seedIfEmpty } from "./seed";
+import { refreshSampleDates, seedIfEmpty } from "./seed";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -14,7 +14,8 @@ const globalForDb = globalThis as unknown as { __neuroaiDb?: Promise<Db> };
  * - DATABASE_URL to any other Postgres (own server): a small node-postgres pool.
  * - DATABASE_URL empty (local development): embedded PGlite in .data/pglite,
  *   so nobody has to install Postgres to run the project.
- * Migrations from ./drizzle and the demo seed run once on first use.
+ * Migrations from ./drizzle and the demo seed run once on first use; the dates
+ * of the sample history are then checked every hour.
  */
 export function getDb(): Promise<Db> {
   globalForDb.__neuroaiDb ??= init().catch((error: unknown) => {
@@ -55,5 +56,11 @@ async function init(): Promise<Db> {
   }
 
   await seedIfEmpty(db);
+  // The server runs for weeks between deploys, so once at the start is not enough.
+  // Old sample dates are no reason to stop the app: log and go on.
+  const refresh = () =>
+    refreshSampleDates(db).catch((error: unknown) => console.error("Sample dates were not refreshed", error));
+  await refresh();
+  setInterval(refresh, 60 * 60_000).unref();
   return db;
 }

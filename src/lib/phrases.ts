@@ -1,7 +1,7 @@
-import { EXERCISES } from "@/db/seed";
 import type { Lang } from "@/i18n/config";
 import { translate } from "@/i18n/translate";
 import { BODY_CUES, BODY_EXERCISES } from "@/lib/body/exercises";
+import { EXERCISES } from "@/lib/demo";
 import { exerciseTarget } from "@/lib/exercise-i18n";
 import { FACE_CUES, FACE_EXERCISES } from "@/lib/face/exercises";
 
