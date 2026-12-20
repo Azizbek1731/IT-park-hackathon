@@ -10,8 +10,8 @@ import { GradientStat, MiniBars, MiniWave } from "@/components/dashboard/gradien
 import { ProgressAreaChart } from "@/components/dashboard/progress-area-chart";
 import { VerdictDonut } from "@/components/dashboard/verdict-donut";
 import { Badge, buttonClass, Card, CardHeader, IconChip } from "@/components/ui";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getI18n } from "@/i18n/server";
+import { requirePatient } from "@/lib/auth/access";
 import { BODY_PARTS } from "@/lib/body/exercises";
 import { getBodyOverview } from "@/lib/body/queries";
 import { getFaceOverview } from "@/lib/face/queries";
@@ -28,11 +28,12 @@ function requestTime() {
 
 async function Dashboard() {
   await connection();
+  const { patientId } = await requirePatient("/panel");
   const { lang, t } = await getI18n();
   const [o, face, body] = await Promise.all([
-    getPatientOverview(DEMO_PATIENT_ID, lang),
-    getFaceOverview(DEMO_PATIENT_ID),
-    getBodyOverview(DEMO_PATIENT_ID),
+    getPatientOverview(patientId, lang),
+    getFaceOverview(patientId),
+    getBodyOverview(patientId),
   ]);
   const now = requestTime();
   const plan = [

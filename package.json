@@ -14,7 +14,10 @@
     "tts:pregen": "tsx scripts/pregen-tts.mts",
     "speech:start": "bash speech-service/start.sh",
     "postinstall": "node scripts/copy-mediapipe.mjs",
-    "tts:check": "tsx scripts/check-tts.mts"
+    "tts:check": "tsx scripts/check-tts.mts",
+    "bot:setup": "tsx scripts/telegram-bot.mts setup",
+    "bot:status": "tsx scripts/telegram-bot.mts status",
+    "bot:dev": "tsx scripts/telegram-bot.mts dev"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -31,6 +34,7 @@
     "react-dom": "19.3.0",
     "recharts": "^3.11.2",
     "tailwind-merge": "^3.7.1",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

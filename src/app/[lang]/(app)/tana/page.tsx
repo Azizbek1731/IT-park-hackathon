@@ -5,8 +5,8 @@ import { Suspense } from "react";
 import { BodySession } from "@/components/body/body-session";
 import { PageHeader } from "@/components/ui";
 import type { BodyPart } from "@/db/schema";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getI18n } from "@/i18n/server";
+import { requirePatient } from "@/lib/auth/access";
 import { BODY_PARTS } from "@/lib/body/exercises";
 import { getBodyOverview } from "@/lib/body/queries";
 import { cn } from "@/lib/cn";
@@ -21,8 +21,9 @@ const ICON: Record<BodyPart, typeof Hand> = { arm: BicepsFlexed, hand: Hand, leg
 /** Which parts are already trained today: one short session each. */
 async function Today() {
   await connection();
+  const { patientId } = await requirePatient("/tana");
   const { t } = await getI18n();
-  const { doneToday } = await getBodyOverview(DEMO_PATIENT_ID);
+  const { doneToday } = await getBodyOverview(patientId);
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="font-semibold">{t("Bugun: {done}/{total}", { done: doneToday.size, total: BODY_PARTS.length })}</span>

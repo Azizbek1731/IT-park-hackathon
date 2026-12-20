@@ -5,6 +5,7 @@ import { faceSessions, reports } from "@/db/schema";
 import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getRequestI18n } from "@/i18n/request";
 import { writeSessionTexts } from "@/lib/ai/session-texts";
+import { apiAccount } from "@/lib/auth/access";
 import { signText } from "@/lib/ai/sign";
 import { FACE_EXERCISES, faceSlotFor } from "@/lib/face/exercises";
 import { getFaceOverview } from "@/lib/face/queries";
@@ -46,6 +47,9 @@ const Session = z.object({
  * to Telegram when configured, and returns spoken feedback for the patient.
  */
 export async function POST(request: Request) {
+  const account = await apiAccount(["patient"]);
+  if (account instanceof Response) return account;
+  const patientId = account.patientId!;
   const { lang, t } = await getRequestI18n();
   const parsed = Session.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -59,10 +63,10 @@ export async function POST(request: Request) {
   const db = await getDb();
   const [session] = await db
     .insert(faceSessions)
-    .values({ patientId: DEMO_PATIENT_ID, slot, durationSec, score, symmetry, easyMode, results })
+    .values({ patientId, slot, durationSec, score, symmetry, easyMode, results })
     .returning();
 
-  const [patient, overview] = await Promise.all([getPatient(DEMO_PATIENT_ID), getFaceOverview(DEMO_PATIENT_ID)]);
+  const [patient, overview] = await Promise.all([getPatient(patientId), getFaceOverview(patientId)]);
   const patientName = t((patient?.fullName ?? "Bemor").replace(" (namuna bemor)", ""));
   const input = {
     patientName,
@@ -104,7 +108,7 @@ export async function POST(request: Request) {
   const [report] = await db
     .insert(reports)
     .values({
-      patientId: DEMO_PATIENT_ID,
+      patientId,
       kind: "face_session",
       title,
       body,
@@ -113,7 +117,8 @@ export async function POST(request: Request) {
     })
     .returning();
 
-  const delivered = await sendTelegram(`🩺 ${title}\n\n${body}`);
+  // The one Telegram chat is the demo's; real patients' reports stay in their doctor's inbox.
+  const delivered = patientId === DEMO_PATIENT_ID && (await sendTelegram(`🩺 ${title}\n\n${body}`));
   if (delivered) {
     await db.update(reports).set({ deliveredVia: "telegram" }).where(eq(reports.id, report.id));
   }

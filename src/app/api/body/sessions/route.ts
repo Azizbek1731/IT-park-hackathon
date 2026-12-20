@@ -5,6 +5,7 @@ import { bodySessions, reports } from "@/db/schema";
 import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getRequestI18n } from "@/i18n/request";
 import { writeSessionTexts } from "@/lib/ai/session-texts";
+import { apiAccount } from "@/lib/auth/access";
 import { signText } from "@/lib/ai/sign";
 import { BODY_EXERCISES, bodyPart } from "@/lib/body/exercises";
 import { getBodyOverview } from "@/lib/body/queries";
@@ -30,6 +31,9 @@ const Session = z
  * to Telegram when configured, and returns spoken feedback for the patient.
  */
 export async function POST(request: Request) {
+  const account = await apiAccount(["patient"]);
+  if (account instanceof Response) return account;
+  const patientId = account.patientId!;
   const { lang, t } = await getRequestI18n();
   const parsed = Session.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: t("Notoʻgʻri maʼlumot.") }, { status: 400 });
@@ -41,12 +45,12 @@ export async function POST(request: Request) {
   const { score, symmetry } = summarizeBody(results);
   const createdAt = new Date();
 
-  const [patient, earlier] = await Promise.all([getPatient(DEMO_PATIENT_ID), getBodyOverview(DEMO_PATIENT_ID)]);
+  const [patient, earlier] = await Promise.all([getPatient(patientId), getBodyOverview(patientId)]);
   const patientName = t((patient?.fullName ?? "Bemor").replace(" (namuna bemor)", ""));
   const db = await getDb();
   const [session] = await db
     .insert(bodySessions)
-    .values({ patientId: DEMO_PATIENT_ID, part, durationSec, score, symmetry, easyMode, results, createdAt })
+    .values({ patientId, part, durationSec, score, symmetry, easyMode, results, createdAt })
     .returning();
 
   const ai = await writeSessionTexts(bodyReportInstructions(lang), {
@@ -73,10 +77,11 @@ export async function POST(request: Request) {
   const feedback = ai?.patient ?? ruleBasedBodyFeedback(score, lang);
   const [report] = await db
     .insert(reports)
-    .values({ patientId: DEMO_PATIENT_ID, kind: "body_session", title, body, author: ai ? "ai" : "rules", bodySessionId: session.id })
+    .values({ patientId, kind: "body_session", title, body, author: ai ? "ai" : "rules", bodySessionId: session.id })
     .returning();
 
-  const delivered = await sendTelegram(`🩺 ${title}\n\n${body}`);
+  // The one Telegram chat is the demo's; real patients' reports stay in their doctor's inbox.
+  const delivered = patientId === DEMO_PATIENT_ID && (await sendTelegram(`🩺 ${title}\n\n${body}`));
   if (delivered) await db.update(reports).set({ deliveredVia: "telegram" }).where(eq(reports.id, report.id));
 
   return Response.json({

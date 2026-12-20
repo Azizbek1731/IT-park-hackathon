@@ -3,6 +3,7 @@ import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
 import { refreshSampleDates, seedIfEmpty } from "./seed";
+import { seedDemoAccounts } from "./seed-accounts";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -56,6 +57,7 @@ async function init(): Promise<Db> {
   }
 
   await seedIfEmpty(db);
+  await seedDemoAccounts(db);
   // The server runs for weeks between deploys, so once at the start is not enough.
   // Old sample dates are no reason to stop the app: log and go on.
   const refresh = () =>

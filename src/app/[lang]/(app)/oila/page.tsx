@@ -6,8 +6,8 @@ import { Suspense } from "react";
 import { AiSummary } from "@/components/ai/ai-summary";
 import { AttemptReview } from "@/components/family/attempt-review";
 import { buttonClass, Card, CardHeader, IconChip, PageHeader } from "@/components/ui";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getI18n } from "@/i18n/server";
+import { requirePatient } from "@/lib/auth/access";
 import { finalVerdict, getPatientOverview } from "@/lib/overview";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,8 +26,9 @@ const TIPS = [
 
 async function Today() {
   await connection();
+  const { patientId } = await requirePatient("/oila");
   const { lang, t } = await getI18n();
-  const o = await getPatientOverview(DEMO_PATIENT_ID, lang);
+  const o = await getPatientOverview(patientId, lang);
   const correct = o.today.filter((a) => finalVerdict(a) === "correct").length;
   const unreviewed = o.today.filter((a) => !a.familyVerdict).length;
 

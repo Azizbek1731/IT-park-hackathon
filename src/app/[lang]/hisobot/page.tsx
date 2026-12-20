@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import type { T } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
+import { accessiblePatientId, requireAccount } from "@/lib/auth/access";
 import { localizeExercise } from "@/lib/exercise-i18n";
 import { getBodyOverview } from "@/lib/body/queries";
 import { getFaceOverview } from "@/lib/face/queries";
 import { formatDateTime } from "@/lib/format";
 import { getPatientOverview } from "@/lib/overview";
+import { patientDetails } from "@/lib/patient-details";
 import { getPlan } from "@/lib/plan";
-import { daysSince } from "@/lib/queries";
 import { NeuroSymbol } from "@/components/brand";
 import { PrintButton } from "./print-button";
 
@@ -64,16 +64,22 @@ function DailyBars({ points, t }: { points: { day: string; avgScore: number | nu
   );
 }
 
-async function Report() {
+/** The patient's own report, or (/hisobot?bemor=<id>) a report of a patient who chose this doctor. */
+async function Report({ searchParams }: { searchParams: Promise<{ bemor?: string | string[] }> }) {
   await connection();
+  const account = await requireAccount(["patient", "doctor"], "/hisobot");
   const { lang, t } = await getI18n();
+  const requested = (await searchParams).bemor;
+  const patientId = await accessiblePatientId(account, typeof requested === "string" ? requested : null);
+  if (!patientId) return <p>{t("Bu bemorning maʼlumotlari sizga ochiq emas.")}</p>;
   const [o, face, body, plan] = await Promise.all([
-    getPatientOverview(DEMO_PATIENT_ID, lang),
-    getFaceOverview(DEMO_PATIENT_ID),
-    getBodyOverview(DEMO_PATIENT_ID),
-    getPlan(DEMO_PATIENT_ID),
+    getPatientOverview(patientId, lang),
+    getFaceOverview(patientId),
+    getBodyOverview(patientId),
+    getPlan(patientId),
   ]);
   if (!o.patient) return <p>{t("Bemor topilmadi.")}</p>;
+  const details = patientDetails(o.patient, t);
   const from = o.daily[0]?.day, to = o.daily.at(-1)?.day;
   const practised = o.exercises.filter((e) => e.attempts > 0);
 
@@ -89,8 +95,9 @@ async function Report() {
           </div>
           <h1 className="mt-1 text-2xl font-bold">{o.patient.fullName}</h1>
           <p className="text-sm text-neutral-700">
-            {t("{n} yosh", { n: o.patient.age })} · {o.patient.region} · {o.patient.condition}<br />
-            {t("Insultdan beri {n} kun", { n: daysSince(o.patient.strokeDate) })} · {t("Parvarish")}: {o.patient.caregiverName} ({o.patient.caregiverRelation})
+            {details.about}
+            {details.about && details.care ? <br /> : null}
+            {details.care}
           </p>
         </div>
         <div className="text-right text-sm text-neutral-700">
@@ -196,7 +203,7 @@ async function Report() {
   );
 }
 
-export default async function ReportPage() {
+export default async function ReportPage({ searchParams }: PageProps<"/[lang]/hisobot">) {
   const { t } = await getI18n();
   return (
     <div className="min-h-dvh bg-neutral-100 py-6 print:bg-white print:py-0">
@@ -206,7 +213,7 @@ export default async function ReportPage() {
       </div>
       <main className="mx-auto max-w-[210mm] bg-white px-8 py-8 text-neutral-900 shadow print:max-w-none print:p-0 print:shadow-none">
         <Suspense fallback={<p className="text-neutral-500">{t("Hisobot tayyorlanmoqda…")}</p>}>
-          <Report />
+          <Report searchParams={searchParams} />
         </Suspense>
       </main>
     </div>

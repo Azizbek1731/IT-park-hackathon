@@ -1,7 +1,7 @@
 import { getDb } from "@/db";
 import { attempts } from "@/db/schema";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getRequestI18n } from "@/i18n/request";
+import { apiAccount } from "@/lib/auth/access";
 import { exerciseTarget } from "@/lib/exercise-i18n";
 import { getExercise } from "@/lib/plan";
 import { scoreAttempt, verdictFromScore } from "@/lib/scoring";
@@ -15,6 +15,8 @@ const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // ~60 s of 16 kHz mono WAV
  * exercise target and stores the attempt for the family and doctor views.
  */
 export async function POST(request: Request) {
+  const account = await apiAccount(["patient"]);
+  if (account instanceof Response) return account;
   const { lang, t } = await getRequestI18n();
   const provider = getSttProvider();
   if (!provider) {
@@ -67,7 +69,7 @@ export async function POST(request: Request) {
   const [row] = await db
     .insert(attempts)
     .values({
-      patientId: DEMO_PATIENT_ID,
+      patientId: account.patientId!,
       exerciseId: exercise.id,
       transcript,
       score,

@@ -1,5 +1,6 @@
-import { Activity, CalendarCheck, FileText, Info, ShieldCheck, User } from "lucide-react";
+import { Activity, CalendarCheck, FileText, Info, ShieldCheck, User, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AiSummary } from "@/components/ai/ai-summary";
@@ -9,17 +10,17 @@ import { ProgressAreaChart } from "@/components/dashboard/progress-area-chart";
 import { Badge, buttonClass, Card, CardHeader, PageHeader } from "@/components/ui";
 import { TherapyPlanEditor } from "@/components/doctor/therapy-plan-editor";
 import { getI18n } from "@/i18n/server";
+import { patientsOfDoctor, requireAccount } from "@/lib/auth/access";
 import { localizeExercise } from "@/lib/exercise-i18n";
 import { formatDateTime } from "@/lib/format";
 import { getAllExercises, getPlan } from "@/lib/plan";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { cn } from "@/lib/cn";
 import { BodySection } from "@/components/doctor/body-section";
 import { FaceSection } from "@/components/doctor/face-section";
 import { getBodyOverview } from "@/lib/body/queries";
 import { getFaceOverview } from "@/lib/face/queries";
 import { getPatientOverview } from "@/lib/overview";
-import { daysSince } from "@/lib/queries";
+import { patientDetails } from "@/lib/patient-details";
 import { getReports } from "@/lib/reports";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,43 +35,78 @@ function scoreTone(score: number | null) {
   return "bg-bad";
 }
 
-async function Dashboard() {
+async function Dashboard({ searchParams }: { searchParams: Promise<{ bemor?: string | string[] }> }) {
   await connection();
+  const account = await requireAccount(["doctor"], "/vrach");
   const { lang, t } = await getI18n();
+  const mine = await patientsOfDoctor(account.id);
+  if (!mine.length) {
+    return (
+      <Card className="flex flex-col items-center gap-3 p-8 text-center">
+        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
+          <UsersRound className="size-7" aria-hidden />
+        </span>
+        <h2 className="text-lg font-semibold">{t("Hozircha sizni tanlagan bemor yoʻq")}</h2>
+        <p className="max-w-md text-sm text-muted">
+          {t("Bemor yoki uning oilasi «Mening vrachim» sahifasida sizni tanlaganda, u shu yerda paydo boʻladi.")}
+        </p>
+      </Card>
+    );
+  }
+  const requested = (await searchParams).bemor;
+  const current = mine.find((p) => p.id === requested) ?? mine[0];
+  const patientId = current.id;
+
   const [o, face, body, inbox, allExercises, plan] = await Promise.all([
-    getPatientOverview(DEMO_PATIENT_ID, lang),
-    getFaceOverview(DEMO_PATIENT_ID),
-    getBodyOverview(DEMO_PATIENT_ID),
-    getReports(DEMO_PATIENT_ID, 20, lang),
+    getPatientOverview(patientId, lang),
+    getFaceOverview(patientId),
+    getBodyOverview(patientId),
+    getReports(patientId, 20, lang),
     getAllExercises(),
-    getPlan(DEMO_PATIENT_ID),
+    getPlan(patientId),
   ]);
   if (!o.patient) return <p>{t("Bemor topilmadi.")}</p>;
   const library = allExercises.map((e) => localizeExercise(e, lang));
   const last7 = o.daily.slice(-7);
+  const details = patientDetails(o.patient, t);
 
   return (
     <div className="flex flex-col gap-6">
+      {mine.length > 1 ? (
+        <nav aria-label={t("Bemorlarim")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {mine.map((p) => (
+            <Link key={p.id} href={`/vrach?bemor=${encodeURIComponent(p.id)}`} aria-current={p.id === patientId ? "page" : undefined}
+              className={cn(
+                "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                p.id === patientId ? "border-primary bg-primary-soft text-primary" : "border-border text-muted hover:text-text",
+              )}>
+              {t(p.fullName)}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
       <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
-          <span className="grid size-14 place-items-center rounded-full bg-grad-brand text-white">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-grad-brand text-white">
             <User className="size-7" aria-hidden />
           </span>
           <div>
             <div className="text-lg font-bold">{o.patient.fullName}</div>
-            <div className="text-sm text-muted">
-              {t("{n} yosh", { n: o.patient.age })} · {o.patient.region} · {o.patient.condition}
-            </div>
-            <div className="text-sm text-muted">
-              {t("Insultdan beri {n} kun", { n: daysSince(o.patient.strokeDate) })} · {t("Parvarish")}: {o.patient.caregiverName} ({o.patient.caregiverRelation})
-            </div>
+            {details.about ? <div className="text-sm text-muted">{details.about}</div> : null}
+            {details.care ? <div className="text-sm text-muted">{details.care}</div> : null}
           </div>
         </div>
-        {o.hasSample ? (
-          <Badge tone="warn" className="self-start sm:self-center">
-            <Info className="size-3.5" aria-hidden /> {t("Namuna maʼlumotlar bilan")}
-          </Badge>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
+          {o.hasSample ? (
+            <Badge tone="warn">
+              <Info className="size-3.5" aria-hidden /> {t("Namuna maʼlumotlar bilan")}
+            </Badge>
+          ) : null}
+          <a href={`/hisobot?bemor=${encodeURIComponent(patientId)}`} target="_blank" rel="noopener" className={buttonClass("primary")}>
+            <FileText className="size-4" aria-hidden /> {t("PDF hisobot")}
+          </a>
+        </div>
       </Card>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4">
@@ -87,6 +123,9 @@ async function Dashboard() {
       </div>
 
       <TherapyPlanEditor
+        key={patientId}
+        patientId={patientId}
+        prescriber={account.specialty ? `${t(account.specialty)} ${account.fullName}` : account.fullName}
         library={library}
         plan={plan ? {
           exerciseIds: plan.exercises.map((e) => e.id),
@@ -119,7 +158,7 @@ async function Dashboard() {
               <p className="mt-4 rounded-lg bg-good-soft p-3 text-sm text-good">{t("Hozircha ogohlantirish yoʻq.")}</p>
             )}
           </Card>
-          <AiSummary audience="doctor" title={t("Vrach uchun AI xulosa")} />
+          <AiSummary key={patientId} audience="doctor" patientId={patientId} title={t("Vrach uchun AI xulosa")} />
         </div>
       </div>
 
@@ -166,7 +205,8 @@ function DashboardSkeleton() {
   );
 }
 
-export default async function DoctorPage() {
+/** /vrach?bemor=<id> opens one of the doctor's patients; without it, the first in the list. */
+export default async function DoctorPage({ searchParams }: PageProps<"/[lang]/vrach">) {
   const { t } = await getI18n();
   return (
     <div className="flex flex-col gap-6">
@@ -174,16 +214,11 @@ export default async function DoctorPage() {
         title={t("Vrach paneli")}
         description={t("Qabullar orasida bemor qanchalik mashq qilgani, dinamika va qaysi soʻzlar qiyin kechayotgani.")}
         actions={
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-sm text-muted"><CalendarCheck className="size-4" aria-hidden /> {t("Oxirgi 14 kun")}</span>
-            <a href="/hisobot" target="_blank" rel="noopener" className={buttonClass("primary")}>
-              <FileText className="size-4" aria-hidden /> {t("PDF hisobot")}
-            </a>
-          </div>
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted"><CalendarCheck className="size-4" aria-hidden /> {t("Oxirgi 14 kun")}</span>
         }
       />
       <Suspense fallback={<DashboardSkeleton />}>
-        <Dashboard />
+        <Dashboard searchParams={searchParams} />
       </Suspense>
     </div>
   );

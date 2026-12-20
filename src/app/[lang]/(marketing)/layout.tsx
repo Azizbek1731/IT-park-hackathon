@@ -27,7 +27,8 @@ export default async function MarketingLayout({ children }: LayoutProps<"/[lang]
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
             <LangSwitcher />
-            <Link href="/panel" className={buttonClass("primary")}>{t("Demo’ni ochish")}</Link>
+            <Link href="/kirish" className={`${buttonClass("ghost")} hidden sm:inline-flex`}>{t("Kirish")}</Link>
+            <Link href="/kirish#demo" className={buttonClass("primary")}>{t("Demo’ni ochish")}</Link>
           </div>
         </div>
       </header>

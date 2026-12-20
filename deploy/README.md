@@ -67,6 +67,16 @@ Tiklash buyrugʻi [`backup-neuroai.sh`](backup-neuroai.sh) boshida yozilgan. U b
   - yuz/tana seansi va mashq rejasini saqlash (seansda GPT hisobot yozadi) — minutiga 10 ta.
 - Bu faqat bitta manzilni toʻxtatadi. Umumiy xarajat chegarasini OpenAI va Google konsollarida ham qoʻying.
 - HTTPS majburiy (HSTS); `Permissions-Policy` mikrofon va kamerani faqat shu saytga beradi.
+- Kirish, roʻyxatdan oʻtish va kod endpointlari (`/api/auth/login|register|code|verify|resend`) nginx'da IP boʻyicha minutiga 20 ta bilan cheklangan; bitta raqamga 10 marta notoʻgʻri paroldan keyin parol 15 daqiqa qabul qilinmaydi. AI endpointlari faqat tizimga kirganlarga ochiq.
+
+## Hisoblar va Telegram bot
+
+- Login — telefon raqami. Uni `@neuroaiuz_bot` tasdiqlaydi: bemor (yoki yaqini) `/royxat` formasini toʻldiradi, botni ochib «Raqamimni yuborish» ni bosadi, kelgan 6 xonali kodni saytga kiritadi. Keyin parol bilan yoki «Telegram kodi bilan» kiradi.
+- Kod 10 daqiqa amal qiladi, 5 marta notoʻgʻri kiritilsa bekor boʻladi; bitta Telegram hisobiga soatiga 6 tagacha kod ketadi. Sayt raqam roʻyxatdan oʻtgan-oʻtmaganini oshkor qilmaydi.
+- Admin: `ADMIN_PHONES` dagi raqam (masalan `+998901234567`). Roʻyxatdan oʻtish shart emas: `/kirish` da raqamni yozib, «Telegram kodi bilan kirish» — admin hisobi oʻzi ochiladi.
+- Vrachni admin `/admin` da ismi va raqami bilan qoʻshadi, parolsiz: vrach ham birinchi marta Telegram kodi bilan kiradi. Bemor `/vrachim` da vrachni tanlaydi va faqat oʻsha vrach uning maʼlumotlarini koʻradi.
+- Botni ulash (bir marta yoki token almashganda): `TELEGRAM_BOT_TOKEN` va `ADMIN_PHONES` ni serverdagi `/srv/neuroai/.env` ga va kompyuterdagi `.env.local` ga yozing, `pm2 reload neuroai --update-env`, soʻng kompyuterda `npm run bot:setup`. Holati: `npm run bot:status`.
+- Demo: `/kirish` dagi «Demo: bemor» va «Demo: vrach» namuna bemor va uning vrachini ochadi (parolsiz, 1 kunlik sessiya). Haqiqiy bemorlar demo vrachni tanlay olmaydi. Oʻchirish: `DEMO_LOGIN=off`.
 
 ## Bir martalik sozlash (2026-12-19, qilingan)
 

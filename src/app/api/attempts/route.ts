@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { getDb } from "@/db";
 import { attempts } from "@/db/schema";
-import { DEMO_PATIENT_ID } from "@/db/seed";
+import { getRequestI18n } from "@/i18n/request";
+import { apiAccount } from "@/lib/auth/access";
 import { getExercise } from "@/lib/plan";
 import { VERDICT_SCORE } from "@/lib/verdict";
-import { getRequestI18n } from "@/i18n/request";
 
 const ManualAttempt = z.object({
   exerciseId: z.string().min(1).max(80),
@@ -13,6 +13,9 @@ const ManualAttempt = z.object({
 
 /** An attempt rated by the family member, used when speech recognition is unavailable. */
 export async function POST(request: Request) {
+  const account = await apiAccount(["patient"]);
+  if (account instanceof Response) return account;
+  const patientId = account.patientId!;
   const { t } = await getRequestI18n();
   const parsed = ManualAttempt.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
   const [row] = await db
     .insert(attempts)
     .values({
-      patientId: DEMO_PATIENT_ID,
+      patientId,
       exerciseId,
       score: VERDICT_SCORE[verdict],
       familyVerdict: verdict,

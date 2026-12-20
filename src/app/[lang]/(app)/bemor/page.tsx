@@ -4,8 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExerciseSession } from "@/components/patient/exercise-session";
 import { PageHeader } from "@/components/ui";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getI18n } from "@/i18n/server";
+import { requirePatient } from "@/lib/auth/access";
 import { localizeExercise } from "@/lib/exercise-i18n";
 import { getTodaySet } from "@/lib/plan";
 import { getSttProvider } from "@/lib/speech/stt";
@@ -18,8 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Today's set: the list the therapist prescribed, or the default set without a plan. */
 async function TodaySession() {
   await connection();
+  const { patientId } = await requirePatient("/bemor");
   const { lang, t } = await getI18n();
-  const today = await getTodaySet(DEMO_PATIENT_ID);
+  const today = await getTodaySet(patientId);
   const { plan } = today;
   const exercises = today.exercises.map((e) => localizeExercise(e, lang));
   return (

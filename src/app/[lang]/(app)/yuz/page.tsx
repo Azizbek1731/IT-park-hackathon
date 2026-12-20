@@ -4,8 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { FaceSession } from "@/components/face/face-session";
 import { Card, PageHeader } from "@/components/ui";
-import { DEMO_PATIENT_ID } from "@/db/seed";
 import { getI18n } from "@/i18n/server";
+import { requirePatient } from "@/lib/auth/access";
 import { cn } from "@/lib/cn";
 import { getFaceOverview } from "@/lib/face/queries";
 import { formatDateTime } from "@/lib/format";
@@ -17,8 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function TodayPlan() {
   await connection();
+  const { patientId } = await requirePatient("/yuz");
   const { t } = await getI18n();
-  const o = await getFaceOverview(DEMO_PATIENT_ID);
+  const o = await getFaceOverview(patientId);
   const slots = [
     { slot: "ertalab" as const, label: t("Ertalabki seans"), hint: t("14:00 gacha"), icon: Sun },
     { slot: "kechqurun" as const, label: t("Kechki seans"), hint: t("14:00 dan keyin"), icon: Moon },

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getRequestI18n } from "@/i18n/request";
 import { createLiveToken, isLiveConfigured, liveConfig } from "@/lib/ai/live";
+import { apiAccount } from "@/lib/auth/access";
 
 const Request = z.object({
   silenceMs: z.number().int().min(500).max(5000).default(2000),
@@ -15,6 +16,9 @@ const Request = z.object({
  * reaches the browser, and the safety instructions are locked into the token.
  */
 export async function POST(request: globalThis.Request) {
+  // Paid AI: only for signed-in accounts.
+  const account = await apiAccount(["patient", "doctor", "admin"]);
+  if (account instanceof Response) return account;
   const { lang, t } = await getRequestI18n();
   if (!isLiveConfigured()) {
     return Response.json({ code: "live_not_configured", error: t("Real vaqt rejimi uchun GEMINI_API_KEY kerak.") }, { status: 503 });

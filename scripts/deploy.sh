@@ -93,11 +93,21 @@ else
   pm2 save >/dev/null
 fi
 
+# Signs in as the demo patient and opens their panel: that takes the migrations, the database and
+# the pages. With DEMO_LOGIN=off only the sign-in page can be asked.
+healthy() {
+  local site="http://127.0.0.1:3230" cookie
+  # With nginx's header: some routing errors only show up behind HTTPS.
+  curl -fs -o /dev/null "$site/api/status" && curl -fs -o /dev/null -H "X-Forwarded-Proto: https" "$site/kirish" || return 1
+  if grep -q '^DEMO_LOGIN=off' "$APP/.env"; then return 0; fi
+  cookie=$(curl -fs -o /dev/null -D - -H "Content-Type: application/json" -d '{"as":"patient"}' "$site/api/auth/demo" \
+    | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: \(neuroai_session=[^;]*\).*/\1/p') || return 1
+  curl -fs -H "Cookie: $cookie" -H "X-Forwarded-Proto: https" "$site/panel" | grep -c "Karim aka" >/dev/null
+}
+
 ok=""
 for _ in $(seq 1 40); do
-  # With nginx's header: some routing errors only show up behind HTTPS.
-  if curl -fs -o /dev/null "http://127.0.0.1:3230/api/status" \
-    && curl -fs -o /dev/null -H "X-Forwarded-Proto: https" "http://127.0.0.1:3230/panel"; then ok=1; break; fi
+  if healthy; then ok=1; break; fi
   sleep 1
 done
 if [[ -z "$ok" ]]; then

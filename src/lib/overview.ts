@@ -38,13 +38,15 @@ export async function getPatientOverview(patientId: string, lang: Lang = "uz") {
     hasSampleData(patientId),
   ]);
   // The demo patient's details are known sample text, translated like the rest of the UI.
+  // A signed-up patient may leave them out (null).
+  const optional = (value: string | null) => (value ? t(value) : null);
   const patient = patientRow && {
     ...patientRow,
     fullName: t(patientRow.fullName),
-    region: t(patientRow.region),
-    condition: t(patientRow.condition),
-    caregiverName: t(patientRow.caregiverName),
-    caregiverRelation: t(patientRow.caregiverRelation),
+    region: optional(patientRow.region),
+    condition: optional(patientRow.condition),
+    caregiverName: optional(patientRow.caregiverName),
+    caregiverRelation: optional(patientRow.caregiverRelation),
   };
   const exercises = exerciseRows.map((e) => ({ ...e, target: exerciseTarget(e.id, e.target, lang) }));
   const recent = recentRows.map((a) => ({ ...a, target: exerciseTarget(a.exerciseId, a.target, lang) }));

@@ -3,6 +3,7 @@ import { generateText, isOpenAIConfigured } from "@/lib/ai/openai";
 import { getRequestI18n } from "@/i18n/request";
 import { CALL_INSTRUCTIONS, companionInstructions, hasRedFlag, redFlagReply, splitSentences } from "@/lib/ai/companion";
 import { signText } from "@/lib/ai/sign";
+import { apiAccount } from "@/lib/auth/access";
 
 const Chat = z.object({
   messages: z
@@ -30,6 +31,9 @@ function reply(text: string, alert: boolean) {
 
 /** Companion reply: GPT writes the text, the client then voices it (Gemini TTS or Navoiy). */
 export async function POST(request: Request) {
+  // Paid AI: only for signed-in accounts.
+  const account = await apiAccount(["patient", "doctor", "admin"]);
+  if (account instanceof Response) return account;
   const { lang, t } = await getRequestI18n();
   const parsed = Chat.safeParse(await request.json().catch(() => null));
   if (!parsed.success || parsed.data.messages.at(-1)?.role !== "user") {

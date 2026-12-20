@@ -1,4 +1,5 @@
 import { getRequestI18n } from "@/i18n/request";
+import { apiAccount } from "@/lib/auth/access";
 import { hasVoice } from "@/lib/speech/silence";
 import { getSttProvider, transcribeWithFallback } from "@/lib/speech/stt";
 
@@ -6,6 +7,9 @@ const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 
 /** Speech → text for the AI companion. Nothing is stored. */
 export async function POST(request: Request) {
+  // Paid AI: only for signed-in accounts.
+  const account = await apiAccount(["patient", "doctor", "admin"]);
+  if (account instanceof Response) return account;
   const { lang, t } = await getRequestI18n();
   const provider = getSttProvider();
   if (!provider) {

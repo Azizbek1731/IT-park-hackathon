@@ -13,18 +13,24 @@ import { useI18n } from "@/i18n/client";
  * and can add the patient's own words; the patient's "Nutq" page follows this list.
  */
 export function TherapyPlanEditor({
+  patientId,
   library,
   plan,
+  prescriber,
 }: {
+  /** The patient whose plan this is (one who chose this doctor). */
+  patientId: string;
   library: Exercise[];
   plan: { exerciseIds: string[]; prescribedBy: string; note: string | null; updatedLabel: string } | null;
+  /** Who signs a new plan unless changed: the signed-in doctor. */
+  prescriber?: string;
 }) {
   const router = useRouter();
   const { t } = useI18n();
   const [selected, setSelected] = useState<string[]>(plan?.exerciseIds ?? library.slice(0, 8).map((e) => e.id));
   const [newWords, setNewWords] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
-  const [prescribedBy, setPrescribedBy] = useState(plan?.prescribedBy ?? t("Logoped"));
+  const [prescribedBy, setPrescribedBy] = useState(plan?.prescribedBy ?? prescriber ?? t("Logoped"));
   const [note, setNote] = useState(plan?.note ?? "");
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +51,7 @@ export function TherapyPlanEditor({
     const response = await fetch("/api/plan", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ exerciseIds: selected, newWords, prescribedBy, note }),
+      body: JSON.stringify({ patientId, exerciseIds: selected, newWords, prescribedBy, note }),
     }).catch(() => null);
     const data = await response?.json().catch(() => null);
     if (!response?.ok) {
@@ -61,7 +67,7 @@ export function TherapyPlanEditor({
 
   async function reset() {
     setState("saving");
-    await fetch("/api/plan", { method: "DELETE" }).catch(() => null);
+    await fetch(`/api/plan?patientId=${encodeURIComponent(patientId)}`, { method: "DELETE" }).catch(() => null);
     setSelected(library.slice(0, 8).map((e) => e.id));
     setNewWords([]);
     setState("idle");

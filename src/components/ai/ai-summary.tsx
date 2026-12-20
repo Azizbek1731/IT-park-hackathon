@@ -10,7 +10,16 @@ import { useI18n } from "@/i18n/client";
  * "AI xulosa": GPT writes a short note from the real numbers, then it is read aloud
  * it aloud. Text stays on screen, so it is useful even without sound.
  */
-export function AiSummary({ audience, title }: { audience: "family" | "doctor"; title: string }) {
+export function AiSummary({
+  audience,
+  title,
+  patientId,
+}: {
+  audience: "family" | "doctor";
+  title: string;
+  /** The doctor's view names the patient; the family's view is always their own patient. */
+  patientId?: string;
+}) {
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [result, setResult] = useState<{ text: string; token: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +34,7 @@ export function AiSummary({ audience, title }: { audience: "family" | "doctor"; 
     const response = await fetch("/api/ai/summary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audience }),
+      body: JSON.stringify({ audience, patientId }),
     }).catch(() => null);
     const data = await response?.json().catch(() => null);
     if (!response?.ok || !data?.text) {
